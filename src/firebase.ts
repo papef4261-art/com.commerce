@@ -1,13 +1,24 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, type Auth } from 'firebase/auth';
+import { doc, getDocFromServer, getFirestore, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import type { UserProfile } from './types';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
+let app: FirebaseApp | null = null;
+let db: Firestore | null = null;
+let auth: Auth | null = null;
+let googleProvider: GoogleAuthProvider | null = null;
+
+try {
+  app = initializeApp(firebaseConfig);
+  db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  auth = getAuth(app);
+  googleProvider = new GoogleAuthProvider();
+} catch (err) {
+  console.warn('Firebase initialization skipped:', err);
+}
+
+export { db, auth, googleProvider };
 
 export enum OperationType {
   CREATE = 'create',
@@ -39,13 +50,13 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: auth?.currentUser?.uid,
+      email: auth?.currentUser?.email,
+      emailVerified: auth?.currentUser?.emailVerified,
+      isAnonymous: auth?.currentUser?.isAnonymous,
+      tenantId: auth?.currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        auth?.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -58,6 +69,7 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 }
 
 export async function testFirestoreConnection(): Promise<void> {
+  if (!db) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -68,16 +80,20 @@ export async function testFirestoreConnection(): Promise<void> {
 }
 
 export async function signInWithGoogle() {
+  if (!auth || !googleProvider) {
+    throw new Error('Authentification Google indisponible sur cet environnement.');
+  }
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
 export async function signOutFirebase() {
+  if (!auth) return;
   await signOut(auth);
 }
 
 export async function persistProfileToFirestore(profile: UserProfile) {
-  if (!auth.currentUser || auth.currentUser.uid !== profile.uid) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== profile.uid) return;
   const userPath = `users/${profile.uid}`;
   try {
     await setDoc(

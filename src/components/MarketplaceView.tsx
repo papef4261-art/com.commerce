@@ -240,7 +240,7 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
 
         <div className="lg:col-span-6 rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-800 min-h-[260px] lg:min-h-[380px] relative">
           <img
-            src="/src/assets/images/hero_marketplace_showcase_1797006195270.jpg"
+            src="./src/assets/images/hero_marketplace_showcase_1797006195270.jpg"
             alt="COM.COMMERCE Marketplace"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover lg:absolute lg:inset-0"

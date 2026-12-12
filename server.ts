@@ -584,7 +584,7 @@ function cleanStr(val: unknown, maxLen: number): string {
 
 function isSafeHttpOrAssetUrl(url: string): boolean {
   if (!url) return true;
-  if (url.startsWith('/src/assets/') || url.startsWith('data:image/')) return true;
+  if (url.startsWith('/src/assets/') || url.startsWith('./src/assets/') || url.startsWith('data:image/')) return true;
   try {
     const parsed = new URL(url);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';

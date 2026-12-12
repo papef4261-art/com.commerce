@@ -17,6 +17,12 @@ import type {
   UserProfile,
 } from './types';
 import { TRANSLATIONS } from './i18n';
+import {
+  STATIC_FALLBACK_CATEGORIES,
+  STATIC_FALLBACK_PRODUCTS,
+  STATIC_FALLBACK_PROMOS,
+  STATIC_FALLBACK_SHOPS,
+} from './staticFallback';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { MarketplaceView } from './components/MarketplaceView';
@@ -67,6 +73,7 @@ export default function App() {
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [negotiateProd, setNegotiateProd] = useState<Product | null>(null);
 
+  const [backendAvailable, setBackendAvailable] = useState(true);
   const wsRef = useRef<WebSocket | null>(null);
   const t = TRANSLATIONS[language];
 
@@ -79,20 +86,32 @@ export default function App() {
 
   const fetchMarketplace = useCallback(async (tokenOverride?: string) => {
     const activeTok = tokenOverride !== undefined ? tokenOverride : authToken;
-    const resp = await fetch('/api/marketplace', {
-      headers: activeTok ? { Authorization: `Bearer ${activeTok}` } : {},
-    });
-    if (!resp.ok) return;
-    const data = await resp.json();
-    setCategories(data.categories || []);
-    setShops(data.shops || []);
-    setProducts(data.products || []);
-    setPromos(data.promos || []);
-    setReviews(data.reviews || []);
-    setOrders(data.orders || []);
-    setConversations(data.conversations || []);
-    setNotifications(data.notifications || []);
-    setReturns(data.returns || []);
+    try {
+      const resp = await fetch('/api/marketplace', {
+        headers: activeTok ? { Authorization: `Bearer ${activeTok}` } : {},
+      });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!resp.ok || !contentType.includes('application/json')) {
+        throw new Error('Static hosting fallback');
+      }
+      const data = await resp.json();
+      setBackendAvailable(true);
+      setCategories(data.categories || []);
+      setShops(data.shops || []);
+      setProducts(data.products || []);
+      setPromos(data.promos || []);
+      setReviews(data.reviews || []);
+      setOrders(data.orders || []);
+      setConversations(data.conversations || []);
+      setNotifications(data.notifications || []);
+      setReturns(data.returns || []);
+    } catch {
+      setBackendAvailable(false);
+      setCategories((prev) => (prev.length > 0 ? prev : STATIC_FALLBACK_CATEGORIES));
+      setShops((prev) => (prev.length > 0 ? prev : STATIC_FALLBACK_SHOPS));
+      setProducts((prev) => (prev.length > 0 ? prev : STATIC_FALLBACK_PRODUCTS));
+      setPromos((prev) => (prev.length > 0 ? prev : STATIC_FALLBACK_PROMOS));
+    }
   }, [authToken]);
 
   useEffect(() => {
@@ -102,29 +121,35 @@ export default function App() {
 
   // Listen to Firebase Auth state changes (Google Sign-In persistence)
   useEffect(() => {
+    if (!auth) return;
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser && !authToken) {
         const parts = (fbUser.displayName || '').trim().split(/\s+/);
-        const resp = await fetch('/api/auth/sync-firebase', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            uid: fbUser.uid,
-            firstName: parts[0] || 'Utilisateur',
-            lastName: parts.slice(1).join(' ') || 'COM',
-            email: fbUser.email || '',
-            photoUrl: fbUser.photoURL || '',
-          }),
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          setAuthToken(data.token);
-          setCurrentUser(data.user);
-          await persistProfileToFirestore(data.user);
-          fetchMarketplace(data.token);
-          if (data.user.onboardingCompleted) {
-            setActiveSection('marketplace');
+        try {
+          const resp = await fetch('/api/auth/sync-firebase', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              uid: fbUser.uid,
+              firstName: parts[0] || 'Utilisateur',
+              lastName: parts.slice(1).join(' ') || 'COM',
+              email: fbUser.email || '',
+              photoUrl: fbUser.photoURL || '',
+            }),
+          });
+          const contentType = resp.headers.get('content-type') || '';
+          if (resp.ok && contentType.includes('application/json')) {
+            const data = await resp.json();
+            setAuthToken(data.token);
+            setCurrentUser(data.user);
+            await persistProfileToFirestore(data.user);
+            fetchMarketplace(data.token);
+            if (data.user.onboardingCompleted) {
+              setActiveSection('marketplace');
+            }
           }
+        } catch {
+          // Ignore backend sync errors when hosted statically
         }
       }
     });
@@ -133,38 +158,48 @@ export default function App() {
 
   // Real-time WebSocket connection
   useEffect(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-    wsRef.current = ws;
+    if (!backendAvailable) return;
+    let ws: WebSocket | null = null;
+    try {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      wsRef.current = ws;
 
-    ws.onopen = () => {
-      if (currentUser?.uid) {
-        ws.send(JSON.stringify({ type: 'auth', uid: currentUser.uid }));
-      }
-    };
-
-    ws.onmessage = (evt) => {
-      try {
-        const event = JSON.parse(evt.data) as { type: string; payload: unknown };
-        if (event.type === 'notification:new') {
-          const notif = event.payload as NotificationItem;
-          setNotifications((prev) => [notif, ...prev]);
-        } else if (
-          event.type === 'chat:message' ||
-          event.type === 'order:updated' ||
-          event.type === 'catalog:updated'
-        ) {
-          fetchMarketplace();
+      ws.onopen = () => {
+        if (currentUser?.uid && ws) {
+          ws.send(JSON.stringify({ type: 'auth', uid: currentUser.uid }));
         }
-      } catch {
-        // Ignore malformed ws event
-      }
-    };
+      };
+
+      ws.onmessage = (evt) => {
+        try {
+          const event = JSON.parse(evt.data) as { type: string; payload: unknown };
+          if (event.type === 'notification:new') {
+            const notif = event.payload as NotificationItem;
+            setNotifications((prev) => [notif, ...prev]);
+          } else if (
+            event.type === 'chat:message' ||
+            event.type === 'order:updated' ||
+            event.type === 'catalog:updated'
+          ) {
+            fetchMarketplace();
+          }
+        } catch {
+          // Ignore malformed ws event
+        }
+      };
+
+      ws.onerror = () => {
+        // Ignore ws errors on static previews
+      };
+    } catch {
+      // Ignore ws unsupported/blocked
+    }
 
     return () => {
-      ws.close();
+      if (ws) ws.close();
     };
-  }, [currentUser?.uid, fetchMarketplace]);
+  }, [backendAvailable, currentUser?.uid, fetchMarketplace]);
 
   const handleAuthenticated = (token: string, user: UserProfile) => {
     setAuthToken(token);

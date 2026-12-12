@@ -76,6 +76,16 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     );
   };
 
+  const parseApiJson = async (resp: Response) => {
+    const contentType = resp.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        'Le serveur backend n’est pas disponible sur cet hébergement statique. Cliquez sur « Explorer la marketplace » pour parcourir les boutiques.'
+      );
+    }
+    return resp.json();
+  };
+
   const handleGoogleOnboarding = async () => {
     setError('');
     setLoading(true);
@@ -105,7 +115,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           onboardingCompleted: role === 'client',
         }),
       });
-      const data = await resp.json();
+      const data = await parseApiJson(resp);
       if (!resp.ok) throw new Error(data.error || 'Erreur de synchronisation Google.');
 
       await persistProfileToFirestore(data.user);
@@ -147,7 +157,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           onboardingCompleted: false,
         }),
       });
-      const data = await resp.json();
+      const data = await parseApiJson(resp);
       if (!resp.ok) throw new Error(data.error || 'Inscription impossible.');
       setSessionToken(data.token);
       onAuthenticated(data.token, data.user);
@@ -169,7 +179,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: loginIdentifier, password: loginPassword }),
       });
-      const data = await resp.json();
+      const data = await parseApiJson(resp);
       if (!resp.ok) throw new Error(data.error || 'Connexion échouée.');
       onAuthenticated(data.token, data.user);
       onSkipToMarketplace();
@@ -190,7 +200,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: resetIdentifier }),
       });
-      const data = await resp.json();
+      const data = await parseApiJson(resp);
       if (!resp.ok) throw new Error(data.error || 'Identifiant introuvable.');
       setCodeSentPreview(data.verificationCodePreview);
       setInfo('Code de réinitialisation généré. Saisissez-le ci-dessous.');
@@ -212,7 +222,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           newPassword: resetNewPassword,
         }),
       });
-      const data = await resp.json();
+      const data = await parseApiJson(resp);
       if (!resp.ok) throw new Error(data.error || 'Réinitialisation échouée.');
       setInfo('Mot de passe mis à jour. Connectez-vous maintenant.');
       setAuthMode('login');
@@ -247,11 +257,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             lat,
             lng,
             salesMode,
-            logoUrl: '/src/assets/images/shop_food_market_1797006196230.jpg',
-            bannerUrl: '/src/assets/images/hero_marketplace_showcase_1797006195270.jpg',
+            logoUrl: './src/assets/images/shop_food_market_1797006196230.jpg',
+            bannerUrl: './src/assets/images/hero_marketplace_showcase_1797006195270.jpg',
           }),
         });
-        const shopData = await shopResp.json();
+        const shopData = await parseApiJson(shopResp);
         if (!shopResp.ok) throw new Error(shopData.error || 'Création de boutique échouée.');
 
         let createdProd: Product | undefined;
@@ -272,10 +282,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               wholesaleMinQty: 5,
               stock: Number(prodStock) || 15,
               negotiable: prodNegotiable,
-              imageUrl: '/src/assets/images/product_featured_bundle_1797006196556.jpg',
+              imageUrl: './src/assets/images/product_featured_bundle_1797006196556.jpg',
             }),
           });
-          const prodData = await prodResp.json();
+          const prodData = await parseApiJson(prodResp);
           if (prodResp.ok) createdProd = prodData.product;
         }
         onShopAndProductCreated(shopData.shop, createdProd);

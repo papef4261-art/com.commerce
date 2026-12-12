@@ -10,8 +10,9 @@ interface MediaFallbackProps {
 
 export const MediaFallback: React.FC<MediaFallbackProps> = ({ src, alt, className = '', label }) => {
   const [failed, setFailed] = useState(false);
+  const normalizedSrc = src?.startsWith('/src/assets/') ? `.${src}` : src;
 
-  if (!src || failed) {
+  if (!normalizedSrc || failed) {
     return (
       <div
         className={`w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-stone-100 via-stone-200/70 to-stone-100 dark:from-stone-900 dark:via-stone-800 dark:to-stone-900 text-stone-500 dark:text-stone-400 p-4 text-center ${className}`}
@@ -24,7 +25,7 @@ export const MediaFallback: React.FC<MediaFallbackProps> = ({ src, alt, classNam
 
   return (
     <img
-      src={src}
+      src={normalizedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

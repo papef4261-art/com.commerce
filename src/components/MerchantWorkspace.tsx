@@ -67,8 +67,8 @@ export const MerchantWorkspace: React.FC<MerchantWorkspaceProps> = ({
   const [shopCity, setShopCity] = useState(activeShop?.city || currentUser?.city || 'Dakar');
   const [shopAddress, setShopAddress] = useState(activeShop?.address || currentUser?.address || '');
   const [shopDesc, setShopDesc] = useState(activeShop?.description || '');
-  const [shopLogo, setShopLogo] = useState(activeShop?.logoUrl || '/src/assets/images/shop_food_market_1797006196230.jpg');
-  const [shopBanner, setShopBanner] = useState(activeShop?.bannerUrl || '/src/assets/images/hero_marketplace_showcase_1797006195270.jpg');
+  const [shopLogo, setShopLogo] = useState(activeShop?.logoUrl || './src/assets/images/shop_food_market_1797006196230.jpg');
+  const [shopBanner, setShopBanner] = useState(activeShop?.bannerUrl || './src/assets/images/hero_marketplace_showcase_1797006195270.jpg');
   const [salesMode, setSalesMode] = useState<'retail' | 'wholesale' | 'both'>(activeShop?.salesMode || 'both');
 
   // Product form
@@ -80,7 +80,7 @@ export const MerchantWorkspace: React.FC<MerchantWorkspaceProps> = ({
   const [prodWholesale, setProdWholesale] = useState('');
   const [prodWholesaleQty, setProdWholesaleQty] = useState('5');
   const [prodStock, setProdStock] = useState('20');
-  const [prodImage, setProdImage] = useState('/src/assets/images/product_featured_bundle_1797006196556.jpg');
+  const [prodImage, setProdImage] = useState('./src/assets/images/product_featured_bundle_1797006196556.jpg');
   const [prodVideo, setProdVideo] = useState('');
   const [prodNegotiable, setProdNegotiable] = useState(true);
   const [prodDeal, setProdDeal] = useState(false);
